@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+
+{% block title %}Inicio | Check{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Inicio</h1>
+        <p class="page-header__subtitle">
+            Bienvenido, {{ usuario_actual.nombre_completo }}. Gestión de tu jornada diaria ({{ zona_nombre }}).
+        </p>
+    </div>
+    <div class="page-header__actions">
+        <a class="btn btn-secondary" href="{{ url_for('web.asistencias_view') }}">Ver asistencias</a>
+        <a class="btn btn-secondary" href="{{ url_for('web.solicitudes_view') }}">Mis solicitudes</a>
+        <a class="btn btn-secondary" href="{{ url_for('web_equipo.dashboard_propio_view') }}">Mi dashboard</a>
+    </div>
+</div>
+
+<section class="section card" aria-labelledby="jornada-hoy-heading">
+    <div class="card__header">
+        <div>
+            <h2 id="jornada-hoy-heading">Jornada de hoy</h2>
+            <p class="text-small text-muted" style="margin: 0;">
+                Fecha local: <strong class="mono">{{ fecha_local }}</strong> · {{ zona_nombre }}
+            </p>
+        </div>
+        {% if estado_dia == 'completo' %}
+            <span class="badge badge--ok">{{ estado_dia_etiqueta }}</span>
+        {% elif estado_dia == 'en_jornada' %}
+            <span class="badge badge--info">{{ estado_dia_etiqueta }}</span>
+        {% elif estado_dia == 'inconsistente' %}
+            <span class="badge badge--err">{{ estado_dia_etiqueta }}</span>
+        {% else %}
+            <span class="badge badge--muted">{{ estado_dia_etiqueta }}</span>
+        {% endif %}
+    </div>
+
+    {% if puede_registrar %}
+        <div class="status-banner">
+            <div>
+                <p style="margin: 0;">
+                    Siguiente marcaje esperado:
+                    <strong>{{ siguiente_tipo|capitalize }}</strong>
+                </p>
+                <p class="form-help">
+                    El registro se guarda con la hora UTC del servidor y se muestra en {{ zona_nombre }}.
+                </p>
+            </div>
+            <form method="post" action="{{ url_for('web.registrar_marcaje_post') }}" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn" data-loading-text="Registrando...">Registrar asistencia</button>
+            </form>
+        </div>
+    {% elif estado_dia == 'completo' %}
+        <div class="alert alert-ok" role="status">
+            Tu jornada de hoy ya está completa; no se permiten más marcajes.
+        </div>
+    {% else %}
+        <div class="alert alert-error" role="alert">
+            Tu registro del día presenta una inconsistencia y requiere revisión.
+            Consulta el detalle en <a href="{{ url_for('web.asistencias_view') }}">Asistencias</a>.
+        </div>
+    {% endif %}
+</section>
+
+<section class="section card" aria-labelledby="marcajes-hoy-heading">
+    <div class="card__header">
+        <h2 id="marcajes-hoy-heading">Marcajes del día</h2>
+        <span class="text-small text-muted">{{ marcajes_dia|length }} evento(s)</span>
+    </div>
+
+    {% if marcajes_dia %}
+        <div class="table-wrap">
+            <table class="data-table">
+                <caption class="sr-only">
+                    Eventos proyectados para {{ fecha_local }} ({{ zona_nombre }})
+                </caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Marcaje ({{ zona_nombre }})</th>
+                        <th scope="col">Origen</th>
+                        <th scope="col">Referencia</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ev in marcajes_dia %}
+                        <tr>
+                            <td>
+                                {% if ev.tipo == 'entrada' %}
+                                    <span class="badge badge--info">{{ ev.tipo|capitalize }} — {{ ev.hora_local or "—" }}</span>
+                                {% elif ev.tipo == 'salida' %}
+                                    <span class="badge badge--ok">{{ ev.tipo|capitalize }} — {{ ev.hora_local or "—" }}</span>
+                                {% else %}
+                                    <span class="badge badge--muted">{{ ev.tipo|capitalize }} — {{ ev.hora_local or "—" }}</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ ev.origen_etiqueta }}</td>
+                            <td class="mono text-small text-muted">
+                                {% if ev.solicitud_id is not none %}
+                                    Solicitud #{{ ev.solicitud_id }}
+                                {% elif ev.m_id is not none %}
+                                    Marcaje #{{ ev.m_id }}
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="empty-state" style="margin: 0;">Aún no hay marcajes registrados en la fecha local de hoy.</p>
+    {% endif %}
+</section>
+
+<section class="section card" aria-labelledby="perfil-heading">
+    <div class="card__header">
+        <h2 id="perfil-heading">Tu perfil</h2>
+    </div>
+    <dl class="meta-dl">
+        <div>
+            <dt>Nombre completo</dt>
+            <dd>{{ usuario_actual.nombre_completo }}</dd>
+        </div>
+        <div>
+            <dt>Número de empleado</dt>
+            <dd class="mono">{{ usuario_actual.emp_num }}</dd>
+        </div>
+        <div>
+            <dt>Usuario</dt>
+            <dd class="mono">{{ usuario_actual.usr_name }}</dd>
+        </div>
+        <div>
+            <dt>Puesto</dt>
+            <dd>{{ usuario_actual.emp_pos }}</dd>
+        </div>
+        <div>
+            <dt>Región</dt>
+            <dd>{{ usuario_actual.emp_reg }}</dd>
+        </div>
+        <div>
+            <dt>Perfil de acceso</dt>
+            <dd>
+                {% if usuario_actual.es_supervisor %}
+                    Supervisor / Admin
+                {% else %}
+                    Empleado
+                {% endif %}
+            </dd>
+        </div>
+    </dl>
+</section>
+{% endblock %}

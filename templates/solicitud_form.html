@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+
+{% block title %}{% if modo == 'correccion' %}Solicitar corrección{% else %}Reportar olvido{% endif %} | Check{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>
+            {% if modo == 'correccion' %}
+                Solicitar corrección de marcaje
+            {% else %}
+                Reportar marcaje olvidado
+            {% endif %}
+        </h1>
+        <p class="page-header__subtitle">
+            Los horarios se capturan en zona local ({{ zona_nombre }}) y se almacenan en UTC sin alterar el marcaje original.
+        </p>
+    </div>
+    <div class="page-header__actions">
+        <a class="btn btn-secondary" href="{{ url_for('web.asistencias_view') }}">Volver a Asistencias</a>
+        <a class="btn btn-secondary" href="{{ url_for('web.solicitudes_view') }}">Mis solicitudes</a>
+    </div>
+</div>
+
+<section class="card" style="max-width: 760px;" aria-labelledby="resumen-evento-heading">
+    <h2 id="resumen-evento-heading">Datos de referencia</h2>
+    <dl class="meta-dl" style="margin-bottom: var(--space-4);">
+        <div>
+            <dt>Clase de solicitud</dt>
+            <dd>{% if modo == 'correccion' %}Corrección{% else %}Olvido{% endif %}</dd>
+        </div>
+        <div>
+            <dt>Tipo de marcaje</dt>
+            <dd>{{ tipo|capitalize }}</dd>
+        </div>
+        <div>
+            <dt>Zona horaria</dt>
+            <dd>{{ zona_nombre }}</dd>
+        </div>
+        {% if modo == 'correccion' %}
+            <div>
+                <dt>ID marcaje original</dt>
+                <dd class="mono">#{{ sol_event_id }}</dd>
+            </div>
+            <div>
+                <dt>Fecha original</dt>
+                <dd class="mono">{{ fecha_original_local }}</dd>
+            </div>
+            <div>
+                <dt>Hora original</dt>
+                <dd class="mono">{{ hora_original_local }}</dd>
+            </div>
+        {% endif %}
+    </dl>
+
+    {% if error %}
+        <div class="alert alert-error" role="alert" style="margin-bottom: var(--space-4);">
+            {{ error }}
+        </div>
+    {% endif %}
+
+    {% if solicitud_existente %}
+        <div class="card" style="background-color: var(--bg-subtle); box-shadow: none; margin-bottom: var(--space-4);">
+            <h3 style="margin-top: 0; margin-bottom: var(--space-3);">Solicitud registrada previamente</h3>
+            <dl class="meta-dl">
+                <div>
+                    <dt>ID</dt>
+                    <dd class="mono">#{{ solicitud_existente.sol_ID }}</dd>
+                </div>
+                <div>
+                    <dt>Estado</dt>
+                    <dd>{{ solicitud_existente.estado_etiqueta }}</dd>
+                </div>
+                <div>
+                    <dt>Hora propuesta</dt>
+                    <dd class="mono">{{ solicitud_existente.hora_propuesta_local }}</dd>
+                </div>
+                <div>
+                    <dt>Creada</dt>
+                    <dd class="mono">{{ solicitud_existente.creada_local }}</dd>
+                </div>
+                <div>
+                    <dt>Decidida</dt>
+                    <dd class="mono">{{ solicitud_existente.decidida_local or "—" }}</dd>
+                </div>
+                <div>
+                    <dt>Motivo</dt>
+                    <dd>{{ solicitud_existente.motivo }}</dd>
+                </div>
+            </dl>
+        </div>
+    {% endif %}
+
+    {% if bloqueada %}
+        <div class="form-actions">
+            <a class="btn" href="{{ url_for('web.solicitudes_view') }}">Ir a Mis solicitudes</a>
+            <a class="btn btn-secondary" href="{{ url_for('web.asistencias_view') }}">Volver a Asistencias</a>
+        </div>
+    {% else %}
+        <form method="post" action="{{ url_for('web.nueva_solicitud_post') }}" class="form-stack">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% if modo == 'correccion' and sol_event_id is not none %}
+                <input type="hidden" name="sol_event_id" value="{{ sol_event_id }}">
+            {% else %}
+                <input type="hidden" name="sol_eventtype" value="{{ tipo }}">
+            {% endif %}
+
+            <div class="form-grid">
+                <div class="form-field">
+                    <label for="fecha_local">Fecha local propuesta</label>
+                    <input
+                        id="fecha_local"
+                        name="fecha_local"
+                        type="date"
+                        value="{{ fecha_local }}"
+                        required
+                    >
+                </div>
+
+                <div class="form-field">
+                    <label for="hora_local">Hora local propuesta</label>
+                    <input
+                        id="hora_local"
+                        name="hora_local"
+                        type="time"
+                        step="1"
+                        value="{{ hora_local }}"
+                        required
+                    >
+                    <p class="form-help">Formato 24 horas (HH:MM:SS).</p>
+                </div>
+            </div>
+
+            {% if opciones_horario %}
+                <div class="form-field">
+                    <label for="desambiguacion_horario">Desambiguación por cambio de horario</label>
+                    <select id="desambiguacion_horario" name="desambiguacion_horario" required>
+                        <option value="" {% if not desambiguacion_horario %}selected{% endif %}>Selecciona una ocurrencia...</option>
+                        {% for op in opciones_horario %}
+                            <option value="{{ op.valor }}" {% if desambiguacion_horario == op.valor %}selected{% endif %}>
+                                {{ op.etiqueta }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            {% endif %}
+
+            <div class="form-field">
+                <label for="sol_description">Motivo</label>
+                <textarea
+                    id="sol_description"
+                    name="sol_description"
+                    rows="4"
+                    maxlength="{{ max_longitud_motivo }}"
+                    required
+                    placeholder="Explica brevemente el motivo de la solicitud..."
+                >{{ sol_description }}</textarea>
+                <p class="form-help">Obligatorio. Máximo {{ max_longitud_motivo }} caracteres.</p>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn" data-loading-text="Enviando...">Enviar solicitud</button>
+                <a class="btn btn-secondary" href="{{ url_for('web.asistencias_view') }}">Cancelar</a>
+            </div>
+        </form>
+    {% endif %}
+</section>
+{% endblock %}

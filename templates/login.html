@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Iniciar sesión | Check{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+    <section class="card auth-card" aria-labelledby="login-heading">
+        <div class="auth-card__brand">
+            <img src="{{ url_for('static', filename='img/logo-check.svg') }}" alt="" width="32" height="32">
+            <div>
+                <h1 id="login-heading">Iniciar sesión</h1>
+                <p class="text-muted text-small" style="margin: 0;">Sistema de asistencia Check</p>
+            </div>
+        </div>
+
+        {% if error %}
+            <div class="alert alert-error" role="alert" style="margin-bottom: var(--space-4);">
+                {{ error }}
+            </div>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('web.login_post') }}" class="form-stack">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ next_url }}">
+
+            <div class="form-field">
+                <label for="usr_name">Usuario</label>
+                <input
+                    id="usr_name"
+                    name="usr_name"
+                    type="text"
+                    value="{{ usr_name }}"
+                    autocomplete="username"
+                    required
+                >
+            </div>
+
+            <div class="form-field">
+                <label for="password">Contraseña</label>
+                <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    autocomplete="current-password"
+                    required
+                >
+            </div>
+
+            <div class="form-actions form-actions--full">
+                <button type="submit" class="btn" data-loading-text="Ingresando...">Entrar</button>
+            </div>
+        </form>
+
+        <div class="auth-links">
+            <span class="text-muted">¿Problemas para acceder?</span>
+            <a href="{{ url_for('web.contacto_ti_get') }}">Contacto TI</a>
+        </div>
+    </section>
+</div>
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}Contacto TI | Check{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+    <section class="card auth-card auth-card--wide" aria-labelledby="contacto-ti-heading">
+        <div class="page-header" style="margin-bottom: var(--space-3);">
+            <div>
+                <h1 id="contacto-ti-heading">Contacto TI</h1>
+                <p class="page-header__subtitle">
+                    Envía una solicitud de soporte para problemas de acceso o incidencias con tu cuenta.
+                </p>
+            </div>
+        </div>
+
+        {% if error %}
+            <div class="alert alert-error" role="alert" style="margin-bottom: var(--space-4);">
+                {{ error }}
+            </div>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('web.contacto_ti_post') }}" class="form-stack">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="form-field">
+                <label for="contacto">Medio de contacto (opcional)</label>
+                <input
+                    id="contacto"
+                    name="contacto"
+                    type="text"
+                    value="{{ contacto }}"
+                    placeholder="Correo electrónico, extensión o teléfono"
+                >
+                <p class="form-help">Opcional. Ayuda a soporte TI a responderte si aún no tienes sesión activa.</p>
+            </div>
+
+            <div class="form-field">
+                <label for="mensaje">Mensaje</label>
+                <textarea
+                    id="mensaje"
+                    name="mensaje"
+                    rows="5"
+                    required
+                    placeholder="Describe brevemente el problema..."
+                >{{ mensaje }}</textarea>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn" data-loading-text="Enviando...">Enviar solicitud</button>
+                {% if usuario_actual is not none %}
+                    <a class="btn btn-secondary" href="{{ url_for('web.inicio_view') }}">Volver al inicio</a>
+                {% else %}
+                    <a class="btn btn-secondary" href="{{ url_for('web.login_get') }}">Volver a iniciar sesión</a>
+                {% endif %}
+            </div>
+        </form>
+
+        <details class="disclosure" data-esc-close>
+            <summary>¿Cómo se registra esta solicitud?</summary>
+            <p class="text-small text-muted" style="margin: 0;">
+                En esta versión MVP, tu solicitud queda registrada directamente en la bitácora de auditoría del sistema para revisión de TI (no se envía correo electrónico automático).
+            </p>
+        </details>
+    </section>
+</div>
+{% endblock %}

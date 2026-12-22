@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Check{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/layout.css') }}">
+    {% block extra_css %}{% endblock %}
+    <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</head>
+<body>
+    {% set es_auth = mostrar_sidebar and usuario_actual is not none %}
+    <div class="app-shell{% if es_auth %} app-shell--auth{% endif %}">
+        {% if es_auth %}
+            <aside id="sidebar-nav" class="sidebar" aria-label="Navegación principal">
+                <a class="brand" href="{{ url_for('web.inicio_view') }}">
+                    <img src="{{ url_for('static', filename='img/logo-check.svg') }}" alt="" width="28" height="28">
+                    <span>Check</span>
+                </a>
+                <div class="sidebar-meta">
+                    <div class="sidebar-meta__nombre">{{ usuario_actual.nombre_completo }}</div>
+                    <div class="sidebar-meta__detalle">{{ usuario_actual.emp_num }} · {{ usuario_actual.emp_pos }}</div>
+                </div>
+                <nav aria-label="Secciones">
+                    <ul class="nav-list">
+                        <li>
+                            <a class="nav-link" href="{{ url_for('web.inicio_view') }}" {% if request.endpoint == 'web.inicio_view' %}aria-current="page"{% endif %}>
+                                Inicio
+                            </a>
+                        </li>
+                        <li>
+                            <a class="nav-link" href="{{ url_for('web.asistencias_view') }}" {% if request.endpoint == 'web.asistencias_view' %}aria-current="page"{% endif %}>
+                                Asistencias
+                            </a>
+                        </li>
+                        <li>
+                            <a class="nav-link" href="{{ url_for('web.solicitudes_view') }}" {% if request.endpoint in ('web.solicitudes_view', 'web.solicitar_correccion_get') %}aria-current="page"{% endif %}>
+                                Mis solicitudes
+                            </a>
+                        </li>
+                        <li>
+                            <a class="nav-link" href="{{ url_for('web_equipo.dashboard_propio_view') }}" {% if request.endpoint == 'web_equipo.dashboard_propio_view' %}aria-current="page"{% endif %}>
+                                Mi dashboard
+                            </a>
+                        </li>
+                        {% if usuario_actual.es_supervisor %}
+                            <li class="nav-item--divider">
+                                <a class="nav-link" href="{{ url_for('web.solicitudes_view') }}#cola-equipo">
+                                    Solicitudes del equipo
+                                </a>
+                            </li>
+                            <li>
+                                <a class="nav-link" href="{{ url_for('web_equipo.equipo_view') }}" {% if request.endpoint in ('web_equipo.equipo_view', 'web_equipo.equipo_asistencias_view', 'web_equipo.crear_cuenta_get') %}aria-current="page"{% endif %}>
+                                    Asistencia empleados
+                                </a>
+                            </li>
+                            <li>
+                                <a class="nav-link" href="{{ url_for('web_equipo.dashboard_equipo_view') }}" {% if request.endpoint == 'web_equipo.dashboard_equipo_view' %}aria-current="page"{% endif %}>
+                                    Dashboard empleados
+                                </a>
+                            </li>
+                        {% endif %}
+                        <li class="nav-item--divider">
+                            <a class="nav-link" href="{{ url_for('web.contacto_ti_get') }}" {% if request.endpoint == 'web.contacto_ti_get' %}aria-current="page"{% endif %}>
+                                Contacto TI
+                            </a>
+                        </li>
+                    </ul>
+                </nav>
+                <div class="sidebar-footer">
+                    <form method="post" action="{{ url_for('web.logout_post') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-secondary" style="width: 100%;">Cerrar sesión</button>
+                    </form>
+                </div>
+            </aside>
+        {% else %}
+            <header class="topbar-public">
+                <a class="brand" href="{{ url_for('web.login_get') }}">
+                    <img src="{{ url_for('static', filename='img/logo-check.svg') }}" alt="" width="28" height="28">
+                    <span>Check</span>
+                </a>
+                <nav aria-label="Acceso">
+                    <a class="nav-link" href="{{ url_for('web.login_get') }}" style="display:inline-block;color:var(--text-primary);">Iniciar sesión</a>
+                    <a class="nav-link" href="{{ url_for('web.contacto_ti_get') }}" style="display:inline-block;color:var(--text-primary);">Contacto TI</a>
+                </nav>
+            </header>
+        {% endif %}
+
+        <main class="main-content">
+            {% if es_auth %}
+                <div style="margin-bottom: var(--space-4);">
+                    <button type="button" class="menu-toggle" data-menu-toggle aria-controls="sidebar-nav" aria-expanded="false">
+                        Menú
+                    </button>
+                </div>
+            {% endif %}
+
+            {% with mensajes = get_flashed_messages(with_categories=true) %}
+                {% if mensajes %}
+                    <ul class="flash-list">
+                        {% for categoria, texto in mensajes %}
+                            <li class="flash-{{ categoria }}" role="{% if categoria == 'error' %}alert{% else %}status{% endif %}">
+                                {{ texto }}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</body>
+</html>

@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+
+{% block title %}Solicitudes | Check{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Solicitudes</h1>
+        <p class="page-header__subtitle">
+            Seguimiento de correcciones y olvidos de marcaje en {{ zona_nombre }}.
+        </p>
+    </div>
+    <div class="page-header__actions">
+        <a class="btn btn-secondary" href="{{ url_for('web.asistencias_view') }}">Ir a Asistencias</a>
+        {% if es_supervisor %}
+            <a class="btn btn-secondary" href="#cola-equipo">Ir a cola del equipo</a>
+        {% endif %}
+    </div>
+</div>
+
+<section class="section" id="mis-solicitudes" aria-labelledby="mis-solicitudes-heading">
+    <div class="card">
+        <div class="card__header">
+            <h2 id="mis-solicitudes-heading">Mis solicitudes</h2>
+            <span class="text-small text-muted">{{ mis_solicitudes|length }} registro(s)</span>
+        </div>
+
+        {% if not puede_solicitar %}
+            <div class="alert" role="status" style="margin-bottom: var(--space-4);">
+                No cuentas con un supervisor directo asignado para registrar nuevas solicitudes.
+            </div>
+        {% endif %}
+
+        {% if aviso_filtro_propias %}
+            <div class="alert alert-warn" role="status" style="margin-bottom: var(--space-4);">
+                {{ aviso_filtro_propias }}
+            </div>
+        {% endif %}
+
+        <form method="get" action="{{ url_for('web.solicitudes_view') }}" class="filter-bar" aria-label="Filtros de mis solicitudes">
+            {% if estado_equipo %}
+                <input type="hidden" name="estado_equipo" value="{{ estado_equipo }}">
+            {% endif %}
+            <div class="filter-bar__grid">
+                <div class="form-field">
+                    <label for="estado">Estado</label>
+                    <select id="estado" name="estado">
+                        <option value="" {% if estado_propio == "" %}selected{% endif %}>Todas</option>
+                        <option value="pending" {% if estado_propio == "pending" %}selected{% endif %}>Pendiente</option>
+                        <option value="approved" {% if estado_propio == "approved" %}selected{% endif %}>Aprobada</option>
+                        <option value="refused" {% if estado_propio == "refused" %}selected{% endif %}>Rechazada</option>
+                    </select>
+                </div>
+
+                <div class="form-field">
+                    <label for="desde">Fecha de creación desde</label>
+                    <input id="desde" name="desde" type="date" value="{{ desde_creacion }}">
+                </div>
+
+                <div class="form-field">
+                    <label for="hasta">Fecha de creación hasta</label>
+                    <input id="hasta" name="hasta" type="date" value="{{ hasta_creacion }}">
+                </div>
+
+                <div class="filter-bar__actions">
+                    <button type="submit" class="btn">Filtrar</button>
+                    <a
+                        class="btn btn-secondary"
+                        href="{{ url_for('web.solicitudes_view', estado_equipo=estado_equipo or None) }}"
+                    >Limpiar</a>
+                </div>
+            </div>
+        </form>
+
+        {% if mis_solicitudes %}
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>#ID</th>
+                            <th>Fecha</th>
+                            <th>Tipo</th>
+                            <th>Clase</th>
+                            <th>Hora original</th>
+                            <th>Hora propuesta</th>
+                            <th>Motivo</th>
+                            <th>Estado</th>
+                            <th>Creada</th>
+                            <th>Decidida</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sol in mis_solicitudes %}
+                            <tr>
+                                <td class="mono">#{{ sol.sol_ID }}</td>
+                                <td class="mono">{{ sol.fecha_local }}</td>
+                                <td>{{ sol.tipo|capitalize }}</td>
+                                <td>{{ sol.clase }}</td>
+                                <td class="mono text-small">{{ sol.hora_original_local or "—" }}</td>
+                                <td class="mono text-small">{{ sol.hora_propuesta_local }}</td>
+                                <td>{{ sol.motivo }}</td>
+                                <td>
+                                    {% if sol.estado_etiqueta == 'Aprobada' %}
+                                        <span class="badge badge--ok">{{ sol.estado_etiqueta }}</span>
+                                    {% elif sol.estado_etiqueta == 'Rechazada' %}
+                                        <span class="badge badge--err">{{ sol.estado_etiqueta }}</span>
+                                    {% else %}
+                                        <span class="badge badge--warn">{{ sol.estado_etiqueta }}</span>
+                                    {% endif %}
+                                </td>
+                                <td class="mono text-small">{{ sol.creada_local }}</td>
+                                <td class="mono text-small">{{ sol.decidida_local or "—" }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="empty-state" style="margin: 0;">
+                No hay solicitudes propias registradas para los filtros seleccionados.
+            </p>
+        {% endif %}
+    </div>
+</section>
+
+{% if es_supervisor %}
+<section class="section" id="cola-equipo" aria-labelledby="cola-equipo-heading">
+    <div class="card">
+        <div class="card__header">
+            <h2 id="cola-equipo-heading">Solicitudes del equipo</h2>
+            <span class="badge badge--warn">{{ pendientes_equipo|length }} pendiente(s)</span>
+        </div>
+
+        <h3 style="margin-bottom: var(--space-3);">Pendientes por resolver (orden FIFO)</h3>
+        {% if pendientes_equipo %}
+            <div class="table-wrap" style="margin-bottom: var(--space-5);">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>#ID</th>
+                            <th>Solicitante</th>
+                            <th>Fecha</th>
+                            <th>Tipo</th>
+                            <th>Clase</th>
+                            <th>Hora original</th>
+                            <th>Hora propuesta</th>
+                            <th>Motivo</th>
+                            <th>Creada</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sol in pendientes_equipo %}
+                            <tr>
+                                <td class="mono">#{{ sol.sol_ID }}</td>
+                                <td>
+                                    <div><strong>{{ sol.solicitante_nombre }}</strong></div>
+                                    <div class="text-small text-muted mono">
+                                        {{ sol.solicitante_id }}
+                                        {% if not sol.solicitante_activo %}
+                                            <span class="badge badge--muted">Inactivo</span>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                                <td class="mono">{{ sol.fecha_local }}</td>
+                                <td>{{ sol.tipo|capitalize }}</td>
+                                <td>{{ sol.clase }}</td>
+                                <td class="mono text-small">{{ sol.hora_original_local or "—" }}</td>
+                                <td class="mono text-small">{{ sol.hora_propuesta_local }}</td>
+                                <td>{{ sol.motivo }}</td>
+                                <td class="mono text-small">{{ sol.creada_local }}</td>
+                                <td>
+                                    <div class="cell-actions">
+                                        <form method="post" action="{{ url_for('web.aprobar_solicitud_post', sol_id=sol.sol_ID) }}" class="inline-form">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-sm" data-loading-text="Aprobando...">Aprobar</button>
+                                        </form>
+                                        <form method="post" action="{{ url_for('web.rechazar_solicitud_post', sol_id=sol.sol_ID) }}" class="inline-form">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-danger btn-sm" data-loading-text="Rechazando...">Rechazar</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="empty-state" style="margin: 0 0 var(--space-5);">
+                No hay solicitudes pendientes de tus reportes directos.
+            </p>
+        {% endif %}
+
+        <h3 style="margin-bottom: var(--space-3);">Historial decidido</h3>
+
+        {% if aviso_filtro_equipo %}
+            <div class="alert alert-warn" role="status" style="margin-bottom: var(--space-4);">
+                {{ aviso_filtro_equipo }}
+            </div>
+        {% endif %}
+
+        <form method="get" action="{{ url_for('web.solicitudes_view') }}#cola-equipo" class="filter-bar" aria-label="Filtros del historial del equipo">
+            {% if estado_propio %}
+                <input type="hidden" name="estado" value="{{ estado_propio }}">
+            {% endif %}
+            {% if desde_creacion %}
+                <input type="hidden" name="desde" value="{{ desde_creacion }}">
+            {% endif %}
+            {% if hasta_creacion %}
+                <input type="hidden" name="hasta" value="{{ hasta_creacion }}">
+            {% endif %}
+            <div class="filter-bar__grid">
+                <div class="form-field">
+                    <label for="estado_equipo">Estado resuelto</label>
+                    <select id="estado_equipo" name="estado_equipo">
+                        <option value="" {% if estado_equipo == "" %}selected{% endif %}>Aprobadas y rechazadas</option>
+                        <option value="approved" {% if estado_equipo == "approved" %}selected{% endif %}>Aprobadas</option>
+                        <option value="refused" {% if estado_equipo == "refused" %}selected{% endif %}>Rechazadas</option>
+                    </select>
+                </div>
+
+                <div class="filter-bar__actions">
+                    <button type="submit" class="btn">Filtrar</button>
+                    <a
+                        class="btn btn-secondary"
+                        href="{{ url_for('web.solicitudes_view', estado=estado_propio or None, desde=desde_creacion or None, hasta=hasta_creacion or None) }}#cola-equipo"
+                    >Limpiar</a>
+                </div>
+            </div>
+        </form>
+
+        {% if decididas_equipo %}
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>#ID</th>
+                            <th>Solicitante</th>
+                            <th>Fecha</th>
+                            <th>Tipo</th>
+                            <th>Clase</th>
+                            <th>Hora original</th>
+                            <th>Hora propuesta</th>
+                            <th>Motivo</th>
+                            <th>Estado</th>
+                            <th>Resuelta por</th>
+                            <th>Fecha decisión</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sol in decididas_equipo %}
+                            <tr>
+                                <td class="mono">#{{ sol.sol_ID }}</td>
+                                <td>
+                                    <div><strong>{{ sol.solicitante_nombre }}</strong></div>
+                                    <div class="text-small text-muted mono">
+                                        {{ sol.solicitante_id }}
+                                        {% if not sol.solicitante_activo %}
+                                            <span class="badge badge--muted">Inactivo</span>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                                <td class="mono">{{ sol.fecha_local }}</td>
+                                <td>{{ sol.tipo|capitalize }}</td>
+                                <td>{{ sol.clase }}</td>
+                                <td class="mono text-small">{{ sol.hora_original_local or "—" }}</td>
+                                <td class="mono text-small">{{ sol.hora_propuesta_local }}</td>
+                                <td>{{ sol.motivo }}</td>
+                                <td>
+                                    {% if sol.estado_etiqueta == 'Aprobada' %}
+                                        <span class="badge badge--ok">{{ sol.estado_etiqueta }}</span>
+                                    {% else %}
+                                        <span class="badge badge--err">{{ sol.estado_etiqueta }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if sol.aprobador_nombre %}
+                                        <div>{{ sol.aprobador_nombre }}</div>
+                                        {% if sol.aprobador_id %}
+                                            <div class="text-small text-muted mono">{{ sol.aprobador_id }}</div>
+                                        {% endif %}
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </td>
+                                <td class="mono text-small">{{ sol.decidida_local or "—" }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="empty-state" style="margin: 0;">
+                No hay solicitudes resueltas para el filtro seleccionado.
+            </p>
+        {% endif %}
+    </div>
+</section>
+{% endif %}
+{% endblock %}

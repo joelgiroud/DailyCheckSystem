@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+
+{% block title %}Asistencias de {{ objetivo.emp_num }} | Check{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 id="titulo-equipo-asistencias">
+            Asistencias de {{ objetivo.nombre }} ({{ objetivo.emp_num }})
+        </h1>
+        <p class="page-header__subtitle">
+            Puesto: {{ objetivo.emp_pos }} · Región: {{ objetivo.emp_reg }} · Estado:
+            {% if objetivo.is_active %}
+                <span class="badge badge--ok">{{ objetivo.estado_empleado }}</span>
+            {% else %}
+                <span class="badge badge--muted">{{ objetivo.estado_empleado }}</span>
+            {% endif %}
+        </p>
+    </div>
+    <div class="page-header__actions">
+        <a class="btn btn-secondary" href="{{ url_for('web_equipo.equipo_view') }}">
+            Volver a Asistencia empleados
+        </a>
+        <a
+            class="btn btn-secondary"
+            href="{{ url_for('web_equipo.dashboard_equipo_view', emp_num=objetivo.emp_num) }}"
+        >
+            Ver dashboard de {{ objetivo.emp_num }}
+        </a>
+    </div>
+</div>
+
+{% if aviso_filtro %}
+    <div class="alert alert-warn" role="alert" style="margin-bottom: var(--space-4);">
+        {{ aviso_filtro }}
+    </div>
+{% endif %}
+
+<section aria-labelledby="titulo-filtros-equipo">
+    <h2 id="titulo-filtros-equipo" class="sr-only">Filtrar periodo</h2>
+    <form
+        method="get"
+        action="{{ url_for('web_equipo.equipo_asistencias_view', emp_num=objetivo.emp_num) }}"
+        class="filter-bar"
+    >
+        <div class="filter-bar__grid">
+            <div class="form-field">
+                <label for="anio">Año</label>
+                <input
+                    type="number"
+                    id="anio"
+                    name="anio"
+                    min="2000"
+                    max="2100"
+                    value="{{ anio }}"
+                    required
+                >
+            </div>
+            <div class="form-field">
+                <label for="mes">Mes</label>
+                <select id="mes" name="mes">
+                    {% for mes_num, mes_nombre in meses %}
+                        <option value="{{ mes_num }}" {% if mes_num == mes %}selected{% endif %}>
+                            {{ mes_nombre }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-field">
+                <label for="quincena">Corte</label>
+                <select id="quincena" name="quincena">
+                    <option value="" {% if quincena == '' %}selected{% endif %}>Mes completo</option>
+                    <option value="1" {% if quincena == '1' %}selected{% endif %}>1.ª quincena (1–15)</option>
+                    <option value="2" {% if quincena == '2' %}selected{% endif %}>2.ª quincena (16–fin)</option>
+                </select>
+            </div>
+            <div class="filter-bar__actions">
+                <button type="submit" class="btn">Filtrar</button>
+                <a
+                    class="btn btn-secondary"
+                    href="{{ url_for('web_equipo.equipo_asistencias_view', emp_num=objetivo.emp_num) }}"
+                >Mes actual</a>
+            </div>
+        </div>
+    </form>
+</section>
+
+<p class="range-summary">
+    Periodo consultado: <strong>{{ desde }}</strong> a <strong>{{ hasta }}</strong> ({{ zona_nombre }}).
+</p>
+
+<section class="section" aria-labelledby="titulo-resumen-equipo">
+    <h2 id="titulo-resumen-equipo" class="sr-only">Resumen del periodo</h2>
+    <div class="kpi-grid">
+        <div class="kpi-card kpi-card--ok">
+            <span class="kpi-card__label">Puntuales</span>
+            <span class="kpi-card__value">{{ resumen.puntuales }}</span>
+        </div>
+        <div class="kpi-card kpi-card--warn">
+            <span class="kpi-card__label">Retardos</span>
+            <span class="kpi-card__value">{{ resumen.retardos }}</span>
+        </div>
+        <div class="kpi-card kpi-card--err">
+            <span class="kpi-card__label">Faltas</span>
+            <span class="kpi-card__value">{{ resumen.faltas }}</span>
+        </div>
+        <div class="kpi-card kpi-card--err">
+            <span class="kpi-card__label">Sin entrada</span>
+            <span class="kpi-card__value">{{ resumen.sin_entrada }}</span>
+        </div>
+        <div class="kpi-card kpi-card--info">
+            <span class="kpi-card__label">Duración bruta acumulada</span>
+            <span class="kpi-card__value">{{ total_duracion_hm }}</span>
+        </div>
+        <div class="kpi-card {% if resumen.requieren_revision > 0 %}kpi-card--warn{% else %}kpi-card--ok{% endif %}">
+            <span class="kpi-card__label">Requieren revisión</span>
+            <span class="kpi-card__value">{{ resumen.requieren_revision }}</span>
+        </div>
+    </div>
+
+    <div class="card" style="padding: var(--space-4);">
+        <dl class="meta-dl">
+            <div>
+                <dt>Días hábiles</dt>
+                <dd>{{ resumen.dias_habiles }}</dd>
+            </div>
+            <div>
+                <dt>Pendientes</dt>
+                <dd>{{ resumen.pendientes }}</dd>
+            </div>
+            <div>
+                <dt>No laborables</dt>
+                <dd>{{ resumen.no_laborables }}</dd>
+            </div>
+            <div>
+                <dt>Incompletas</dt>
+                <dd>{{ resumen.incompletas }}</dd>
+            </div>
+        </dl>
+    </div>
+</section>
+
+<section class="section" aria-labelledby="titulo-detalle-equipo">
+    <h2 id="titulo-detalle-equipo">Detalle diario proyectado</h2>
+    {% if dias %}
+        <div class="table-wrap">
+            <table class="data-table">
+                <caption class="sr-only">Jornadas diarias del periodo</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Fecha</th>
+                        <th scope="col">Entrada</th>
+                        <th scope="col">Salida</th>
+                        <th scope="col" class="num">Duración bruta</th>
+                        <th scope="col">Clasificación</th>
+                        <th scope="col">Estado del día</th>
+                        <th scope="col">Eventos proyectados</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for dia in dias %}
+                        <tr>
+                            <td>{{ dia.fecha }}</td>
+                            <td>
+                                <span class="mono">{{ dia.entrada_local or '—' }}</span>
+                                {% if dia.entrada_origen_etiqueta %}
+                                    <div><span class="badge badge--info">{{ dia.entrada_origen_etiqueta }}</span></div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="mono">{{ dia.salida_local or '—' }}</span>
+                                {% if dia.salida_origen_etiqueta %}
+                                    <div><span class="badge badge--info">{{ dia.salida_origen_etiqueta }}</span></div>
+                                {% endif %}
+                            </td>
+                            <td class="num">{{ dia.duracion_bruta or '—' }}</td>
+                            <td>
+                                {% if dia.clasificacion == 'PUNTUAL' %}
+                                    <span class="badge badge--ok">{{ dia.clasificacion }}</span>
+                                {% elif dia.clasificacion == 'RETARDO' %}
+                                    <span class="badge badge--warn">{{ dia.clasificacion }}</span>
+                                {% elif dia.clasificacion in ('FALTA', 'SIN_ENTRADA') %}
+                                    <span class="badge badge--err">{{ dia.clasificacion }}</span>
+                                {% elif dia.clasificacion == 'NO_LABORABLE' %}
+                                    <span class="badge badge--muted">{{ dia.clasificacion }}</span>
+                                {% else %}
+                                    <span class="badge badge--info">{{ dia.clasificacion }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span>{{ dia.estado_marcaje }}</span>
+                                {% if dia.incompleta %}
+                                    <div><span class="badge badge--warn">(Incompleta)</span></div>
+                                {% endif %}
+                                {% if dia.requiere_revision %}
+                                    <div><span class="badge badge--err">(Requiere revisión)</span></div>
+                                {% endif %}
+                            </td>
+                            <td class="text-small">
+                                {% if dia.eventos %}
+                                    <ul style="margin: 0; padding-left: 1.1rem;">
+                                        {% for ev in dia.eventos %}
+                                            <li>
+                                                <span class="mono">{{ ev.tipo }} {{ ev.hora_local }}</span>
+                                                <span class="text-muted">({{ ev.origen_etiqueta }})</span>
+                                            </li>
+                                        {% endfor %}
+                                    </ul>
+                                {% else %}
+                                    <span class="text-muted">—</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="empty-state">No hay jornadas registradas para el periodo seleccionado.</p>
+    {% endif %}
+</section>
+{% endblock %}

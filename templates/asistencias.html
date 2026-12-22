@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+
+{% block title %}Asistencias | Check{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+{% endblock %}
+
+{% block content %}
+{% set nombres_mes = [
+    (1, "Enero"),
+    (2, "Febrero"),
+    (3, "Marzo"),
+    (4, "Abril"),
+    (5, "Mayo"),
+    (6, "Junio"),
+    (7, "Julio"),
+    (8, "Agosto"),
+    (9, "Septiembre"),
+    (10, "Octubre"),
+    (11, "Noviembre"),
+    (12, "Diciembre")
+] %}
+
+<div class="page-header">
+    <div>
+        <h1>Asistencias</h1>
+        <p class="page-header__subtitle">
+            Historial proyectado combinando marcajes originales y solicitudes aprobadas ({{ zona_nombre }}).
+        </p>
+    </div>
+    <div class="page-header__actions">
+        <a
+            class="btn btn-secondary"
+            href="{{ url_for('web_equipo.dashboard_propio_view', anio=anio, mes=mes, quincena=quincena or None) }}"
+        >
+            Ver mi dashboard
+        </a>
+        <a class="btn btn-secondary" href="{{ url_for('web.solicitudes_view') }}">
+            Mis solicitudes
+        </a>
+    </div>
+</div>
+
+{% if aviso %}
+    <div class="alert alert-warn" role="status" style="margin-bottom: var(--space-4);">
+        {{ aviso }}
+    </div>
+{% endif %}
+
+<form method="get" action="{{ url_for('web.asistencias_view') }}" class="filter-bar" aria-label="Filtros de periodo">
+    <div class="filter-bar__grid">
+        <div class="form-field">
+            <label for="anio">Año</label>
+            <input id="anio" name="anio" type="number" min="2000" max="2100" value="{{ anio }}">
+        </div>
+
+        <div class="form-field">
+            <label for="mes">Mes</label>
+            <select id="mes" name="mes">
+                {% for num_mes, etiqueta_mes in nombres_mes %}
+                    <option value="{{ num_mes }}" {% if mes == num_mes %}selected{% endif %}>
+                        {{ num_mes }} — {{ etiqueta_mes }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-field">
+            <label for="quincena">Corte quincenal</label>
+            <select id="quincena" name="quincena">
+                <option value="" {% if quincena == "" %}selected{% endif %}>Mes completo</option>
+                <option value="1" {% if quincena == "1" %}selected{% endif %}>1.ª quincena (1–15)</option>
+                <option value="2" {% if quincena == "2" %}selected{% endif %}>2.ª quincena (16–fin)</option>
+            </select>
+        </div>
+
+        <div class="filter-bar__actions">
+            <button type="submit" class="btn">Filtrar</button>
+            <a class="btn btn-secondary" href="{{ url_for('web.asistencias_view') }}">Mes actual</a>
+        </div>
+    </div>
+</form>
+
+<p class="range-summary">
+    Periodo mostrado: <strong>{{ desde }}</strong> a <strong>{{ hasta }}</strong> ({{ zona_nombre }}).
+</p>
+
+<section class="kpi-grid" aria-label="Resumen del periodo">
+    <div class="kpi-card kpi-card--ok">
+        <span class="kpi-card__label">Puntuales</span>
+        <span class="kpi-card__value">{{ resumen.puntuales }}</span>
+    </div>
+    <div class="kpi-card kpi-card--warn">
+        <span class="kpi-card__label">Retardos</span>
+        <span class="kpi-card__value">{{ resumen.retardos }}</span>
+    </div>
+    <div class="kpi-card kpi-card--err">
+        <span class="kpi-card__label">Faltas</span>
+        <span class="kpi-card__value">{{ resumen.faltas }}</span>
+    </div>
+    <div class="kpi-card kpi-card--err">
+        <span class="kpi-card__label">Sin entrada</span>
+        <span class="kpi-card__value">{{ resumen.sin_entrada }}</span>
+    </div>
+    <div class="kpi-card kpi-card--info">
+        <span class="kpi-card__label">Duración bruta total</span>
+        <span class="kpi-card__value">{{ total_duracion_hm }}</span>
+        <span class="kpi-card__meta">Pendientes: {{ resumen.pendientes }} · No laborables: {{ resumen.no_laborables }}</span>
+    </div>
+    <div class="kpi-card {% if resumen.requieren_revision > 0 %}kpi-card--warn{% else %}kpi-card--ok{% endif %}">
+        <span class="kpi-card__label">Requieren revisión</span>
+        <span class="kpi-card__value">{{ resumen.requieren_revision }}</span>
+        <span class="kpi-card__meta">Jornadas incompletas: {{ resumen.incompletas }}</span>
+    </div>
+</section>
+
+{% if not puede_solicitar %}
+    <div class="alert" role="status" style="margin-bottom: var(--space-4);">
+        No cuentas con un supervisor directo asignado para enviar solicitudes de corrección u olvido.
+    </div>
+{% endif %}
+
+<section class="section" aria-labelledby="detalle-asistencias-heading">
+    <h2 id="detalle-asistencias-heading">Detalle diario</h2>
+
+    {% if filas %}
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Entrada</th>
+                        <th>Salida</th>
+                        <th class="num">Duración</th>
+                        <th>Asistencia</th>
+                        <th>Marcaje</th>
+                        <th>Revisión</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for dia in filas %}
+                        <tr>
+                            <td>{{ dia.fecha }}</td>
+                            <td>
+                                {% if dia.entrada_hora %}
+                                    <span class="mono">{{ dia.entrada_hora }}</span>
+                                    {% if dia.entrada_origen == 'correccion_aprobada' %}
+                                        <div><span class="badge badge--info">Corrección aprobada</span></div>
+                                    {% elif dia.entrada_origen == 'olvido_aprobado' %}
+                                        <div><span class="badge badge--info">Olvido aprobado</span></div>
+                                    {% endif %}
+                                    {% if puede_solicitar and dia.entrada_id %}
+                                        <div>
+                                            <a
+                                                class="text-small"
+                                                href="{{ url_for('web.solicitar_correccion_get', event_id=dia.entrada_id) }}"
+                                                aria-label="Solicitar corrección de entrada del {{ dia.fecha }}"
+                                            >Solicitar corrección</a>
+                                        </div>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="text-muted">—</span>
+                                    {% if puede_solicitar %}
+                                        <div>
+                                            <a
+                                                class="text-small"
+                                                href="{{ url_for('web.solicitar_correccion_get', fecha=dia.fecha, tipo='entrada') }}"
+                                                aria-label="Reportar olvido de entrada del {{ dia.fecha }}"
+                                            >Reportar olvido</a>
+                                        </div>
+                                    {% endif %}
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if dia.salida_hora %}
+                                    <span class="mono">{{ dia.salida_hora }}</span>
+                                    {% if dia.salida_origen == 'correccion_aprobada' %}
+                                        <div><span class="badge badge--info">Corrección aprobada</span></div>
+                                    {% elif dia.salida_origen == 'olvido_aprobado' %}
+                                        <div><span class="badge badge--info">Olvido aprobado</span></div>
+                                    {% endif %}
+                                    {% if puede_solicitar and dia.salida_id %}
+                                        <div>
+                                            <a
+                                                class="text-small"
+                                                href="{{ url_for('web.solicitar_correccion_get', event_id=dia.salida_id) }}"
+                                                aria-label="Solicitar corrección de salida del {{ dia.fecha }}"
+                                            >Solicitar corrección</a>
+                                        </div>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="text-muted">—</span>
+                                    {% if puede_solicitar %}
+                                        <div>
+                                            <a
+                                                class="text-small"
+                                                href="{{ url_for('web.solicitar_correccion_get', fecha=dia.fecha, tipo='salida') }}"
+                                                aria-label="Reportar olvido de salida del {{ dia.fecha }}"
+                                            >Reportar olvido</a>
+                                        </div>
+                                    {% endif %}
+                                {% endif %}
+                            </td>
+                            <td class="num">{{ dia.duracion_bruta or "—" }}</td>
+                            <td>
+                                {% if dia.clasificacion == 'PUNTUAL' %}
+                                    <span class="badge badge--ok">{{ dia.clasificacion }}</span>
+                                {% elif dia.clasificacion == 'RETARDO' %}
+                                    <span class="badge badge--warn">{{ dia.clasificacion }}</span>
+                                {% elif dia.clasificacion in ('FALTA', 'SIN_ENTRADA') %}
+                                    <span class="badge badge--err">{{ dia.clasificacion }}</span>
+                                {% elif dia.clasificacion == 'NO_LABORABLE' %}
+                                    <span class="badge badge--muted">{{ dia.clasificacion }}</span>
+                                {% else %}
+                                    <span class="badge badge--info">{{ dia.clasificacion }}</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ dia.estado_marcaje }}</td>
+                            <td>
+                                {% if dia.estado_revision == 'OK' %}
+                                    <span class="badge badge--ok">OK</span>
+                                {% else %}
+                                    <span class="badge badge--err">{{ dia.estado_revision }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="empty-state">No hay registros para el periodo seleccionado.</p>
+    {% endif %}
+</section>
+{% endblock %}

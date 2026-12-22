@@ -1,0 +1,501 @@
+{% extends "base.html" %}
+
+{% block title %}{% if modo == "equipo" %}Dashboard empleados | Check{% else %}Mi dashboard | Check{% endif %}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        {% if modo == "equipo" %}
+            {% if objetivo %}
+                <h1 id="titulo-dashboard">
+                    Dashboard de {{ objetivo.nombre }} ({{ objetivo.emp_num }})
+                </h1>
+                <p class="page-header__subtitle">
+                    Puesto: {{ objetivo.emp_pos }} · Región: {{ objetivo.emp_reg }} · Estado:
+                    {% if objetivo.is_active %}
+                        <span class="badge badge--ok">{{ objetivo.estado_empleado }}</span>
+                    {% else %}
+                        <span class="badge badge--muted">{{ objetivo.estado_empleado }}</span>
+                    {% endif %}
+                </p>
+            {% else %}
+                <h1 id="titulo-dashboard">Dashboard empleados</h1>
+                <p class="page-header__subtitle">Resumen agregado de tus reportes directos.</p>
+            {% endif %}
+        {% else %}
+            <h1 id="titulo-dashboard">Mi dashboard</h1>
+            <p class="page-header__subtitle">
+                Colaborador: <strong>{{ usuario_actual.nombre_completo }}</strong> (<span class="mono">{{ usuario_actual.emp_num }}</span>).
+            </p>
+        {% endif %}
+    </div>
+
+    <div class="page-header__actions">
+        {% if modo == "equipo" %}
+            <a class="btn btn-secondary" href="{{ url_for('web_equipo.equipo_view') }}">
+                Volver a Asistencia empleados
+            </a>
+            {% if objetivo %}
+                <a
+                    class="btn btn-secondary"
+                    href="{{ url_for('web_equipo.equipo_asistencias_view', emp_num=objetivo.emp_num) }}"
+                >
+                    Ver asistencias de {{ objetivo.emp_num }}
+                </a>
+                <a class="btn btn-secondary" href="{{ url_for('web_equipo.dashboard_equipo_view') }}">
+                    Ver resumen de todo el equipo
+                </a>
+            {% endif %}
+        {% else %}
+            <a class="btn btn-secondary" href="{{ url_for('web.asistencias_view') }}">
+                Ir a mis asistencias
+            </a>
+            <a class="btn btn-secondary" href="{{ url_for('web.inicio_view') }}">
+                Volver a inicio
+            </a>
+        {% endif %}
+    </div>
+</div>
+
+{% if aviso_filtro %}
+    <div class="alert alert-warn" role="alert" style="margin-bottom: var(--space-4);">
+        {{ aviso_filtro }}
+    </div>
+{% endif %}
+
+<section aria-labelledby="titulo-filtros-dashboard">
+    <h2 id="titulo-filtros-dashboard" class="sr-only">Filtros del periodo</h2>
+    <form
+        method="get"
+        action="{{ url_for('web_equipo.dashboard_equipo_view') if modo == 'equipo' else url_for('web_equipo.dashboard_propio_view') }}"
+        class="filter-bar"
+    >
+        <div class="filter-bar__grid">
+            {% if modo == "equipo" %}
+                <div class="form-field">
+                    <label for="emp_num">Colaborador</label>
+                    <select id="emp_num" name="emp_num">
+                        <option value="" {% if not objetivo %}selected{% endif %}>
+                            Todo mi equipo (reportes directos)
+                        </option>
+                        {% for emp in reportes_directos %}
+                            <option
+                                value="{{ emp.emp_num }}"
+                                {% if objetivo and objetivo.emp_num == emp.emp_num %}selected{% endif %}
+                            >
+                                {{ emp.emp_num }} — {{ emp.nombre }}{% if not emp.is_active %} (Inactivo){% endif %}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            {% endif %}
+
+            <div class="form-field">
+                <label for="anio">Año</label>
+                <input
+                    type="number"
+                    id="anio"
+                    name="anio"
+                    min="2000"
+                    max="2100"
+                    value="{{ anio }}"
+                    required
+                >
+            </div>
+
+            <div class="form-field">
+                <label for="mes">Mes</label>
+                <select id="mes" name="mes">
+                    {% for mes_num, mes_nombre in meses %}
+                        <option value="{{ mes_num }}" {% if mes_num == mes %}selected{% endif %}>
+                            {{ mes_nombre }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-field">
+                <label for="quincena">Corte quincenal</label>
+                <select id="quincena" name="quincena">
+                    <option value="" {% if quincena == "" %}selected{% endif %}>
+                        Mes completo (con delimitador de corte)
+                    </option>
+                    <option value="1" {% if quincena == "1" %}selected{% endif %}>
+                        1.ª quincena (1–15)
+                    </option>
+                    <option value="2" {% if quincena == "2" %}selected{% endif %}>
+                        2.ª quincena (16–fin)
+                    </option>
+                </select>
+            </div>
+
+            <div class="form-field">
+                <label for="tipo_marcaje">Tipo de asistencia</label>
+                <select id="tipo_marcaje" name="tipo_marcaje">
+                    <option value="" {% if tipo_marcaje == "" %}selected{% endif %}>Todos</option>
+                    <option value="PUNTUAL" {% if tipo_marcaje == "PUNTUAL" %}selected{% endif %}>Puntual</option>
+                    <option value="RETARDO" {% if tipo_marcaje == "RETARDO" %}selected{% endif %}>Retardo</option>
+                    <option value="FALTA" {% if tipo_marcaje == "FALTA" %}selected{% endif %}>Falta</option>
+                    <option value="SIN_ENTRADA" {% if tipo_marcaje == "SIN_ENTRADA" %}selected{% endif %}>Sin entrada</option>
+                    <option value="CORREGIDO" {% if tipo_marcaje == "CORREGIDO" %}selected{% endif %}>
+                        Con corrección u olvido aprobado
+                    </option>
+                </select>
+            </div>
+
+            <div class="filter-bar__actions">
+                <button type="submit" class="btn">Aplicar filtros</button>
+                <a
+                    class="btn btn-secondary"
+                    href="{{ url_for('web_equipo.dashboard_equipo_view') if modo == 'equipo' else url_for('web_equipo.dashboard_propio_view') }}"
+                >Restablecer</a>
+            </div>
+        </div>
+    </form>
+</section>
+
+<p class="range-summary">
+    Periodo consultado: <strong>{{ desde }}</strong> a <strong>{{ hasta }}</strong> ({{ zona_nombre }}).
+</p>
+
+<section class="section" aria-labelledby="titulo-tarjetas-kpi">
+    <h2 id="titulo-tarjetas-kpi" class="sr-only">Indicadores del periodo</h2>
+
+    <div class="kpi-grid">
+        <article class="kpi-card kpi-card--ok">
+            <h3 class="kpi-card__label" style="margin: 0;">Marcajes puntuales en período</h3>
+            <p class="kpi-card__value" style="margin: 0;">{{ resumen.puntuales }}</p>
+        </article>
+
+        <article class="kpi-card kpi-card--warn">
+            <h3 class="kpi-card__label" style="margin: 0;">Retardos</h3>
+            <p class="kpi-card__value" style="margin: 0;">{{ resumen.retardos }}</p>
+        </article>
+
+        <article class="kpi-card kpi-card--err">
+            <h3 class="kpi-card__label" style="margin: 0;">Faltas</h3>
+            <p class="kpi-card__value" style="margin: 0;">{{ resumen.faltas }}</p>
+        </article>
+
+        <article class="kpi-card kpi-card--info">
+            <h3 class="kpi-card__label" style="margin: 0;">Marcajes corregidos en período</h3>
+            <p class="kpi-card__value" style="margin: 0;">{{ resumen.corregidos }}</p>
+        </article>
+    </div>
+
+    <div class="card" style="padding: var(--space-4);">
+        <dl class="meta-dl">
+            <div>
+                <dt>Días hábiles evaluados</dt>
+                <dd>{{ resumen.dias_habiles }}</dd>
+            </div>
+            <div>
+                <dt>Sin entrada</dt>
+                <dd>{{ resumen.sin_entrada }}</dd>
+            </div>
+            <div>
+                <dt>Pendientes</dt>
+                <dd>{{ resumen.pendientes }}</dd>
+            </div>
+            <div>
+                <dt>No laborables</dt>
+                <dd>{{ resumen.no_laborables }}</dd>
+            </div>
+            <div>
+                <dt>Jornadas incompletas</dt>
+                <dd>{{ resumen.incompletas }}</dd>
+            </div>
+            <div>
+                <dt>Requieren revisión</dt>
+                <dd>{{ resumen.requieren_revision }}</dd>
+            </div>
+            <div>
+                <dt>Duración bruta acumulada</dt>
+                <dd class="mono">{{ total_duracion_hm }}</dd>
+            </div>
+        </dl>
+    </div>
+</section>
+
+<section class="section card" aria-labelledby="titulo-barras-asistencia">
+    <div class="card__header">
+        <h2 id="titulo-barras-asistencia">Distribución de asistencias por tipo</h2>
+        <span class="text-small text-muted">Total evaluado: {{ total_barras }}</span>
+    </div>
+
+    {% if barras_resumen %}
+        <div class="table-wrap" style="box-shadow: none;">
+            <table class="data-table">
+                <caption class="sr-only">Conteo y proporción en el periodo consultado</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Tipo</th>
+                        <th scope="col" class="num">Cantidad</th>
+                        <th scope="col" style="width: 55%;">Proporción</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for barra in barras_resumen %}
+                        {% if barra.etiqueta == 'Puntuales' %}
+                            {% set clase_meter = 'meter--ok' %}
+                        {% elif barra.etiqueta == 'Retardos' %}
+                            {% set clase_meter = 'meter--warn' %}
+                        {% elif barra.etiqueta in ('Faltas', 'Sin entrada') %}
+                            {% set clase_meter = 'meter--err' %}
+                        {% else %}
+                            {% set clase_meter = '' %}
+                        {% endif %}
+                        <tr>
+                            <th scope="row">{{ barra.etiqueta }}</th>
+                            <td class="num">{{ barra.conteo }}</td>
+                            <td>
+                                <meter
+                                    class="{{ clase_meter }}"
+                                    min="0"
+                                    max="{{ total_barras if total_barras > 0 else 1 }}"
+                                    value="{{ barra.conteo }}"
+                                >
+                                    {{ barra.conteo }} / {{ total_barras }}
+                                </meter>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="empty-state" style="margin: 0;">No hay asistencias para graficar con los filtros actuales.</p>
+    {% endif %}
+</section>
+
+<section class="section card" aria-labelledby="titulo-cortes-quincenales">
+    <div class="card__header">
+        <h2 id="titulo-cortes-quincenales">Asistencias con delimitador de cortes quincenales</h2>
+    </div>
+
+    {% if quincena in ("", "1") %}
+        <section aria-labelledby="titulo-corte-q1">
+            <h3 id="titulo-corte-q1" style="margin-bottom: var(--space-3);">1.ª quincena (días 1–15)</h3>
+            {% if serie_q1 %}
+                <div class="table-wrap" style="box-shadow: none;">
+                    <table class="data-table">
+                        <caption class="sr-only">Detalle de 1.ª quincena</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Fecha</th>
+                                {% if modo == "equipo" and not objetivo %}
+                                    <th scope="col" class="num">Puntuales</th>
+                                    <th scope="col" class="num">Retardos</th>
+                                    <th scope="col" class="num">Faltas</th>
+                                    <th scope="col" class="num">Corregidos</th>
+                                    <th scope="col" style="width: 30%;">Volumen</th>
+                                {% else %}
+                                    <th scope="col">Entrada</th>
+                                    <th scope="col">Salida</th>
+                                    <th scope="col">Tipo / Clasificación</th>
+                                    <th scope="col">Ajuste proyectado</th>
+                                {% endif %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in serie_q1 %}
+                                <tr>
+                                    <td>{{ item.fecha }}</td>
+                                    {% if modo == "equipo" and not objetivo %}
+                                        <td class="num">{{ item.puntuales }}</td>
+                                        <td class="num">{{ item.retardos }}</td>
+                                        <td class="num">{{ item.faltas }}</td>
+                                        <td class="num">{{ item.corregidos }}</td>
+                                        <td>
+                                            <meter
+                                                class="meter--ok"
+                                                min="0"
+                                                max="{{ item.max_escala if item.max_escala > 0 else 1 }}"
+                                                value="{{ item.puntuales + item.retardos }}"
+                                            >
+                                                {{ item.puntuales + item.retardos }}
+                                            </meter>
+                                        </td>
+                                    {% else %}
+                                        <td class="mono text-small">{{ item.entrada_local or "—" }}</td>
+                                        <td class="mono text-small">{{ item.salida_local or "—" }}</td>
+                                        <td>
+                                            {% if item.clasificacion == 'PUNTUAL' %}
+                                                <span class="badge badge--ok">{{ item.clasificacion }}</span>
+                                            {% elif item.clasificacion == 'RETARDO' %}
+                                                <span class="badge badge--warn">{{ item.clasificacion }}</span>
+                                            {% elif item.clasificacion in ('FALTA', 'SIN_ENTRADA') %}
+                                                <span class="badge badge--err">{{ item.clasificacion }}</span>
+                                            {% elif item.clasificacion == 'NO_LABORABLE' %}
+                                                <span class="badge badge--muted">{{ item.clasificacion }}</span>
+                                            {% else %}
+                                                <span class="badge badge--info">{{ item.clasificacion }}</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if item.tiene_ajuste %}
+                                                <span class="badge badge--info">{{ item.ajuste_etiqueta }}</span>
+                                            {% else %}
+                                                <span class="text-muted">—</span>
+                                            {% endif %}
+                                        </td>
+                                    {% endif %}
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="empty-state" style="margin: 0;">Sin registros para la 1.ª quincena con el filtro actual.</p>
+            {% endif %}
+        </section>
+    {% endif %}
+
+    {% if quincena == "" %}
+        <div style="margin: var(--space-5) 0; padding: var(--space-2) var(--space-4); border-top: 2px dashed var(--border-strong); border-bottom: 2px dashed var(--border-strong); background-color: var(--bg-subtle); border-radius: var(--radius-sm); text-align: center;">
+            <p class="text-small" style="margin: 0; color: var(--text-secondary);">
+                <strong>Corte quincenal:</strong> cierre de 1.ª quincena (día 15) / inicio de 2.ª quincena (día 16).
+            </p>
+        </div>
+    {% endif %}
+
+    {% if quincena in ("", "2") %}
+        <section aria-labelledby="titulo-corte-q2">
+            <h3 id="titulo-corte-q2" style="margin-bottom: var(--space-3);">2.ª quincena (días 16–fin de mes)</h3>
+            {% if serie_q2 %}
+                <div class="table-wrap" style="box-shadow: none;">
+                    <table class="data-table">
+                        <caption class="sr-only">Detalle de 2.ª quincena</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Fecha</th>
+                                {% if modo == "equipo" and not objetivo %}
+                                    <th scope="col" class="num">Puntuales</th>
+                                    <th scope="col" class="num">Retardos</th>
+                                    <th scope="col" class="num">Faltas</th>
+                                    <th scope="col" class="num">Corregidos</th>
+                                    <th scope="col" style="width: 30%;">Volumen</th>
+                                {% else %}
+                                    <th scope="col">Entrada</th>
+                                    <th scope="col">Salida</th>
+                                    <th scope="col">Tipo / Clasificación</th>
+                                    <th scope="col">Ajuste proyectado</th>
+                                {% endif %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in serie_q2 %}
+                                <tr>
+                                    <td>{{ item.fecha }}</td>
+                                    {% if modo == "equipo" and not objetivo %}
+                                        <td class="num">{{ item.puntuales }}</td>
+                                        <td class="num">{{ item.retardos }}</td>
+                                        <td class="num">{{ item.faltas }}</td>
+                                        <td class="num">{{ item.corregidos }}</td>
+                                        <td>
+                                            <meter
+                                                class="meter--ok"
+                                                min="0"
+                                                max="{{ item.max_escala if item.max_escala > 0 else 1 }}"
+                                                value="{{ item.puntuales + item.retardos }}"
+                                            >
+                                                {{ item.puntuales + item.retardos }}
+                                            </meter>
+                                        </td>
+                                    {% else %}
+                                        <td class="mono text-small">{{ item.entrada_local or "—" }}</td>
+                                        <td class="mono text-small">{{ item.salida_local or "—" }}</td>
+                                        <td>
+                                            {% if item.clasificacion == 'PUNTUAL' %}
+                                                <span class="badge badge--ok">{{ item.clasificacion }}</span>
+                                            {% elif item.clasificacion == 'RETARDO' %}
+                                                <span class="badge badge--warn">{{ item.clasificacion }}</span>
+                                            {% elif item.clasificacion in ('FALTA', 'SIN_ENTRADA') %}
+                                                <span class="badge badge--err">{{ item.clasificacion }}</span>
+                                            {% elif item.clasificacion == 'NO_LABORABLE' %}
+                                                <span class="badge badge--muted">{{ item.clasificacion }}</span>
+                                            {% else %}
+                                                <span class="badge badge--info">{{ item.clasificacion }}</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if item.tiene_ajuste %}
+                                                <span class="badge badge--info">{{ item.ajuste_etiqueta }}</span>
+                                            {% else %}
+                                                <span class="text-muted">—</span>
+                                            {% endif %}
+                                        </td>
+                                    {% endif %}
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="empty-state" style="margin: 0;">Sin registros para la 2.ª quincena con el filtro actual.</p>
+            {% endif %}
+        </section>
+    {% endif %}
+</section>
+
+{% if modo == "equipo" and not objetivo %}
+    <section class="section card" aria-labelledby="titulo-resumen-equipo-dashboard">
+        <div class="card__header">
+            <h2 id="titulo-resumen-equipo-dashboard">Resumen por colaborador directo</h2>
+        </div>
+
+        {% if resumen_equipo %}
+            <div class="table-wrap" style="box-shadow: none;">
+                <table class="data-table">
+                    <caption class="sr-only">Métricas proyectadas de reportes directos</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">N° Emp</th>
+                            <th scope="col">Nombre</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col" class="num">Puntuales</th>
+                            <th scope="col" class="num">Retardos</th>
+                            <th scope="col" class="num">Faltas</th>
+                            <th scope="col" class="num">Corregidos</th>
+                            <th scope="col" class="num">Revisión</th>
+                            <th scope="col">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for fila in resumen_equipo %}
+                            <tr>
+                                <td class="mono">{{ fila.emp_num }}</td>
+                                <td><strong>{{ fila.nombre }}</strong></td>
+                                <td>
+                                    {% if fila.estado_empleado == 'Activo' %}
+                                        <span class="badge badge--ok">{{ fila.estado_empleado }}</span>
+                                    {% else %}
+                                        <span class="badge badge--muted">{{ fila.estado_empleado }}</span>
+                                    {% endif %}
+                                </td>
+                                <td class="num">{{ fila.puntuales }}</td>
+                                <td class="num">{{ fila.retardos }}</td>
+                                <td class="num">{{ fila.faltas }}</td>
+                                <td class="num">{{ fila.corregidos }}</td>
+                                <td class="num">{{ fila.requieren_revision }}</td>
+                                <td>
+                                    <div class="cell-actions">
+                                        <a class="btn btn-secondary btn-sm" href="{{ fila.url_dashboard }}">Dashboard</a>
+                                        <a class="btn btn-secondary btn-sm" href="{{ fila.url_asistencias }}">Asistencias</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="empty-state" style="margin: 0;">No tienes reportes directos asignados.</p>
+        {% endif %}
+    </section>
+{% endif %}
+{% endblock %}

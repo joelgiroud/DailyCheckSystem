@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block title %}Asistencia empleados | Check{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 id="titulo-equipo">Asistencia empleados</h1>
+        <p class="page-header__subtitle">
+            Reportes directos y estado de jornada proyectado al <strong class="mono">{{ fecha_local }}</strong> ({{ zona_nombre }}).
+        </p>
+    </div>
+    <div class="page-header__actions">
+        <a class="btn btn-secondary" href="{{ url_for('web_equipo.dashboard_equipo_view') }}">
+            Ver dashboard del equipo
+        </a>
+    </div>
+</div>
+
+<section class="section" aria-labelledby="titulo-equipo">
+    {% if not empleados %}
+        <p class="empty-state">No tienes reportes directos asignados.</p>
+    {% else %}
+        <div class="table-wrap">
+            <table class="data-table">
+                <caption class="sr-only">Reportes directos y estado de jornada proyectado</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">N° Emp</th>
+                        <th scope="col">Nombre</th>
+                        <th scope="col">Puesto</th>
+                        <th scope="col">Región</th>
+                        <th scope="col">Estado empleado</th>
+                        <th scope="col">Estado cuenta</th>
+                        <th scope="col">Estado hoy</th>
+                        <th scope="col">Entrada</th>
+                        <th scope="col">Salida</th>
+                        <th scope="col">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for emp in empleados %}
+                        <tr>
+                            <td class="mono">{{ emp.emp_num }}</td>
+                            <td><strong>{{ emp.nombre }}</strong></td>
+                            <td>{{ emp.emp_pos }}</td>
+                            <td>{{ emp.emp_reg }}</td>
+                            <td>
+                                {% if emp.is_active %}
+                                    <span class="badge badge--ok">{{ emp.estado_empleado }}</span>
+                                {% else %}
+                                    <span class="badge badge--muted">{{ emp.estado_empleado }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if emp.estado_cuenta == 'Con cuenta' %}
+                                    <span class="badge badge--info">{{ emp.estado_cuenta }}</span>
+                                {% else %}
+                                    <span class="badge badge--warn">{{ emp.estado_cuenta }}</span>
+                                {% endif %}
+                                {% if emp.usr_name %}
+                                    <div class="text-small text-muted mono">{{ emp.usr_name }}</div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if 'Completo' in emp.estado_dia_etiqueta %}
+                                    <span class="badge badge--ok">{{ emp.estado_dia_etiqueta }}</span>
+                                {% elif 'En jornada' in emp.estado_dia_etiqueta %}
+                                    <span class="badge badge--info">{{ emp.estado_dia_etiqueta }}</span>
+                                {% elif 'Inconsistente' in emp.estado_dia_etiqueta %}
+                                    <span class="badge badge--err">{{ emp.estado_dia_etiqueta }}</span>
+                                {% else %}
+                                    <span class="badge badge--muted">{{ emp.estado_dia_etiqueta }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="mono text-small">{{ emp.primera_entrada_local or '—' }}</td>
+                            <td class="mono text-small">{{ emp.ultima_salida_local or '—' }}</td>
+                            <td>
+                                <div class="cell-actions">
+                                    <a class="btn btn-secondary btn-sm" href="{{ emp.url_asistencias }}">
+                                        Ver marcajes
+                                    </a>
+                                    <a class="btn btn-secondary btn-sm" href="{{ emp.url_dashboard }}">
+                                        Dashboard
+                                    </a>
+
+                                    {% if emp.puede_registrar and emp.siguiente_tipo %}
+                                        <form
+                                            method="post"
+                                            action="{{ url_for('web_equipo.registrar_marcaje_equipo_post', emp_num=emp.emp_num) }}"
+                                            class="inline-form"
+                                        >
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-sm" data-loading-text="Registrando...">
+                                                Registrar {{ emp.siguiente_tipo }}
+                                            </button>
+                                        </form>
+                                    {% elif not emp.is_active %}
+                                        <span class="text-small text-muted">Sin registro (inactivo)</span>
+                                    {% endif %}
+
+                                    {% if emp.puede_crear_cuenta and emp.url_crear_cuenta %}
+                                        <a class="btn btn-sm" href="{{ emp.url_crear_cuenta }}">
+                                            Crear cuenta
+                                        </a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

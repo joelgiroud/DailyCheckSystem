@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}{{ titulo }} | Check{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+    <section class="card auth-card auth-card--wide" aria-labelledby="error-heading">
+        <p class="error-code">Código de respuesta: {{ codigo_http }}</p>
+        <h1 id="error-heading">{{ titulo }}</h1>
+
+        <div class="alert alert-error" role="alert" style="margin-bottom: var(--space-4);">
+            {{ mensaje }}
+        </div>
+
+        <div class="form-actions">
+            {% if usuario_actual is not none %}
+                <a class="btn" href="{{ url_for('web.inicio_view') }}">Ir al inicio</a>
+            {% else %}
+                <a class="btn" href="{{ url_for('web.login_get') }}">Iniciar sesión</a>
+            {% endif %}
+            <a class="btn btn-secondary" href="{{ url_for('web.contacto_ti_get') }}">Contacto TI</a>
+        </div>
+    </section>
+</div>
+{% endblock %}

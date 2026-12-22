@@ -1,0 +1,1 @@
+# Estos puerto expresan lo que necesita la aplicación (contrato), no cómo lo hace SQLite ().

@@ -1,0 +1,45 @@
+# Entorno virtual y empaquetado
+env/
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# Caché, pruebas y cobertura
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Secretos y entorno local
+.env
+.env.*
+!.env.example
+
+# SQLite local (evita subir datos o BD inicializada)
+instance/
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+*.sqlite-journal
+
+# Respaldos, consolidados y notas de trabajo locales
+backups_check/
+contexto_*.md
+consolidado_*.md
+snapshot_*.md
+release_*.md
+*.zip
+
+# Editores y SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
